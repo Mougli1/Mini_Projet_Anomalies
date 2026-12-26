@@ -1,7 +1,7 @@
 # macOS
 .DS_Store
 
-# Fichiers auxiliaires LaTeX
+# fichiers intermédiaires de compilation LaTeX
 *.aux
 *.log
 *.out
@@ -13,5 +13,4 @@
 *.fls
 *.fdb_latexmk
 
-# PDF des slides : chacun le recompile, pour éviter les conflits
-/slides.pdf
+
