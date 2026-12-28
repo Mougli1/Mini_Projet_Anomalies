@@ -8,6 +8,8 @@
 \usepackage{amsmath, amssymb}
 \usepackage{fontawesome5}  
 \usepackage{relsize}
+\usepackage{tikz}
+\usetikzlibrary{babel}
 
 \graphicspath{{./}{logos/}{../figures/}}
 
@@ -86,7 +88,433 @@
   \TODO
 \end{frame}
 
+\section{Baseline}
 
+\begin{frame}{Baseline}
+  \begin{itemize}
+    \item Réseau : entraîné et figé, répond toujours une classe entre 0 et 5,\\ même pour un signal jamais vu
+    \item Pas de nouveau training : ajout d'un score et d'un seuil
+  \end{itemize}
+
+  \bigskip
+  \begin{center}
+    \begin{tikzpicture}[very thick, minimum height=0.6cm]
+      \node (signal1) at (0,1.5) {signal};
+      \node[draw=blue] (reseau1) at (2.1,1.5) {réseau};
+      \node (classe) at (5.8,1.5) {classe entre 0 et 5};
+      \draw[->] (signal1) -- (reseau1);
+      \draw[->] (reseau1) -- (classe);
+
+      \node (signal2) at (0,0) {signal};
+      \node[draw=blue] (reseau2) at (2.1,0) {réseau};
+      \node[draw=red] (score) at (5.7,0) {score};
+      \node[draw=red] (seuil) at (7.7,0) {seuil};
+      \node (reponse) at (11.2,0) {0 (connu) ou 1 (anomalie)};
+      \draw[->] (signal2) -- (reseau2);
+      \draw[->] (reseau2) -- node[above] {6 probabilités} (score);
+      \draw[->] (score) -- (seuil);
+      \draw[->] (seuil) -- (reponse);
+    \end{tikzpicture}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Baseline : le score}
+  \begin{columns}[c, onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item $p_{\max}$ : la plus grande des 6 probabilités
+        \item Score d'anomalie : \[ \text{score} = 1 - p_{\max} \]
+        \item Plus le score est grand, plus le réseau hésite : c'est peut-être un signal qu'il n'a jamais vu
+        \item Idée reprise de Hendrycks et Gimpel\footnote[frame]{D. Hendrycks et K. Gimpel, \emph{A Baseline for Detecting Misclassified and Out-of-Distribution Examples in Neural Networks}, ICLR 2017.}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \begin{tikzpicture}[xscale=0.6, yscale=1.6]
+        \node[right] at (0,1.25) {Exemple 1 : le réseau est sûr de lui};
+        \draw (0,0) -- (6,0);
+        \fill[red] (2.1,0) rectangle (2.9,0.99);
+        \fill[blue] (3.1,0) rectangle (3.9,0.01);
+        \foreach \k in {0,...,5} { \node[below] at (\k+0.5,0) {\k}; }
+        \node[right] at (6.3,0.75) {$p_{\max} = 0{,}99$};
+        \node[right] at (6.3,0.4) {score $= 0{,}01$};
+      \end{tikzpicture}
+
+      \medskip
+      \begin{tikzpicture}[xscale=0.6, yscale=1.6]
+        \node[right] at (0,0.75) {Exemple 2 : il hésite};
+        \draw (0,0) -- (6,0);
+        \fill[blue] (0.1,0) rectangle (0.9,0.20);
+        \fill[red] (1.1,0) rectangle (1.9,0.30);
+        \fill[blue] (2.1,0) rectangle (2.9,0.25);
+        \fill[blue] (3.1,0) rectangle (3.9,0.10);
+        \fill[blue] (4.1,0) rectangle (4.9,0.10);
+        \fill[blue] (5.1,0) rectangle (5.9,0.05);
+        \foreach \k in {0,...,5} { \node[below] at (\k+0.5,0) {\k}; }
+        \node[right] at (6.3,0.5) {$p_{\max} = 0{,}30$};
+        \node[right] at (6.3,0.15) {score $= 0{,}70$};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Baseline : le seuil}
+  \begin{itemize}
+    \item But : définir le seuil
+    \item Difficulté rencontrée : aucune anomalie dans le train set ni dans le validation set
+    \item Étapes, sur les signaux de validation :
+      \begin{enumerate}
+        \item Grouper les signaux par niveau de bruit (SNR)
+        \item Dans chaque groupe, ranger les scores par ordre croissant
+        \item Placer le seuil à 95 \%
+      \end{enumerate}
+  \end{itemize}
+
+  \begin{center}
+    \begin{tikzpicture}[thick]
+      \foreach \y in {0,0.5,1,1.5} {
+        \foreach \x in {1,...,20} { \fill[blue] (0.4*\x,\y) circle (2pt); }
+        \draw[red, very thick] (7.8,\y-0.2) -- (7.8,\y+0.2);
+      }
+      \node[left] at (0.2,1.5) {0 dB};
+      \node[left] at (0.2,1) {10 dB};
+      \node[left] at (0.2,0.5) {20 dB};
+      \node[left] at (0.2,0) {30 dB};
+      \node[right] at (8.4,1.5) {seuil : 0,65};
+      \node[right] at (8.4,1) {seuil : 0,000\,076};
+      \node[right] at (8.4,0.5) {seuil : 0,000\,010};
+      \node[right] at (8.4,0) {seuil : 0,000\,010};
+      \draw[<->] (0.4,1.9) -- node[above] {95 \% des signaux} (7.6,1.9);
+      \node[above right] at (7.8,1.95) {5 \% : fausses alarmes};
+      \draw[->] (0.4,-0.4) -- node[below] {score croissant} (8,-0.4);
+    \end{tikzpicture}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Baseline : la décision}
+  \begin{itemize}
+    \item SNR donné avec chaque signal : il indique lequel des 4 seuils utiliser
+      \medskip
+    \item Anomalie si $\dfrac{\text{score}}{\text{seuil}} > 1 \quad \Longleftrightarrow \quad \text{score} > \text{seuil}$
+      \medskip
+    \item Exemple : même score, mais deux réponses
+  \end{itemize}
+
+  \begin{center}
+    \begin{tikzpicture}[thick]
+      \draw[->] (0,1) -- (8,1);
+      \draw[->] (0,0) -- (8,0);
+      \draw[blue, dashed] (2.2,1) -- (2.2,0);
+      \fill[blue] (2.2,1) circle (3pt);
+      \fill[blue] (2.2,0) circle (3pt);
+      \draw[red, very thick] (6.8,0.8) -- (6.8,1.2);
+      \draw[red, very thick] (1,-0.2) -- (1,0.2);
+      \node[left] at (0,1) {0 dB};
+      \node[left] at (0,0) {20 dB};
+      \node[above] at (2.2,1.2) {score : 0,0001};
+      \node[above] at (6.8,1.2) {seuil : 0,65};
+      \node[below] at (1,-0.2) {seuil : 0,000\,010};
+      \node[right] at (8.2,1) {score $<$ seuil : connu};
+      \node[right] at (8.2,0) {score $>$ seuil : anomalie};
+    \end{tikzpicture}
+  \end{center}
+
+  \begin{itemize}
+    \item À 0 dB, le bruit fait hésiter le réseau même sur du connu : seuil plus haut
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Baseline : résultats et analyse}
+  \begin{center}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{lcl}
+      \hline
+      Mesure sur le test & Valeur & Signification \\
+      \hline
+      Rappel & 3,2 \% & environ 3 anomalies trouvées sur 100 \\
+      Précision & 41 \% & pire que le hasard (49 \%) \\
+      Fausses alarmes & 4,4 \% & proche des 5 \% visés \\
+      AUROC & 0,55 & presque le hasard (0,50) \\
+      \hline
+    \end{tabular}
+  \end{center}
+
+  \bigskip
+  \begin{itemize}
+    \item Réseau trop sûr de lui : plus de 99,99 \% de confiance pour près de 99 \% des anomalies
+    \item Pas plus d'alarmes sur l'inconnu (3,2 \%) que sur le connu (4,4 \%)
+    \item Explication possible : il cherche la classe la plus vraisemblable, pas si c'est du déjà vu
+  \end{itemize}
+\end{frame}
+
+\section{Distance aux signaux connus}
+
+\begin{frame}{Distance : l'idée}
+  \begin{columns}[c, onlytextwidth]
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item Baseline : le réseau hésite-t-il ?
+          \medskip
+        \item Distance : le signal ressemble-t-il à des signaux déjà vus pendant le training ?
+          \medskip
+        \item Loin de tous les signaux du train set : sans doute une anomalie
+          \medskip
+        \item Idée reprise de Sun et al.\footnote[frame]{Y. Sun, Y. Ming, X. Zhu et Y. Li, \emph{Out-of-Distribution Detection with Deep Nearest Neighbors}, ICML 2022.}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \begin{tikzpicture}[thick]
+        \node[right] at (0,2.1) {Exemple 1 : proche du train set};
+        \draw[red] (1.2,0.9) -- (0.9,1.3);
+        \draw[red] (1.2,0.9) -- (0.8,0.6);
+        \draw[red] (1.2,0.9) -- (1.7,0.8);
+        \foreach \x/\y in {0.2/0.9, 0.5/0.3, 0.4/1.4, 0.9/1.3, 0.8/0.6, 1.3/0.2, 1.7/0.8, 1.5/1.5, 2.0/0.4} { \fill[blue] (\x,\y) circle (2pt); }
+        \fill[red] (1.2,0.9) circle (3pt);
+        \node[right] at (2.6,0.9) {connu};
+      \end{tikzpicture}
+
+      \bigskip
+      \begin{tikzpicture}[thick]
+        \node[right] at (0,2.1) {Exemple 2 : loin du train set};
+        \draw[red] (4.4,0.9) -- (1.5,1.5);
+        \draw[red] (4.4,0.9) -- (1.7,0.8);
+        \draw[red] (4.4,0.9) -- (2.0,0.4);
+        \foreach \x/\y in {0.2/0.9, 0.5/0.3, 0.4/1.4, 0.9/1.3, 0.8/0.6, 1.3/0.2, 1.7/0.8, 1.5/1.5, 2.0/0.4} { \fill[blue] (\x,\y) circle (2pt); }
+        \fill[red] (4.4,0.9) circle (3pt);
+        \node[right] at (4.6,0.9) {anomalie};
+        \node[right] at (0,-0.5) {bleu : train set, rouge : nouveau signal};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Distance : le score}
+  \begin{itemize}
+    \item Représentation latente : les 384 nombres du réseau, avant les 6 probabilités
+    \item Référence : les 30\,000 représentations du train set, mises à la même échelle
+    \item Nouveau signal $z$ : même échelle, puis ses 10 plus proches voisins $z_1, \dots, z_{10}$
+    \item Score d'anomalie : la moyenne des 10 distances (euclidiennes)
+      \[ \text{score} = \frac{1}{10} \sum_{i=1}^{10} \lVert z - z_i \rVert \]
+  \end{itemize}
+
+  \begin{center}
+    \begin{tikzpicture}[very thick, minimum height=0.6cm]
+      \node (signal) at (0,0) {signal};
+      \node[draw=blue] (blocs) at (3,0) {4 blocs de convolution};
+      \node[draw=blue] (gru) at (6.4,0) {BiGRU};
+      \node[draw=red] (latent) at (8.9,0) {384 nombres};
+      \node (probas) at (12,0) {6 probabilités};
+      \draw[->] (signal) -- (blocs);
+      \draw[->] (blocs) -- (gru);
+      \draw[->] (gru) -- (latent);
+      \draw[->] (latent) -- (probas);
+    \end{tikzpicture}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Distance : le seuil et la décision}
+  \begin{itemize}
+    \item Validation set : 10\,000 signaux, donc 10\,000 scores
+    \item Même règle que la baseline : 4 groupes par SNR, seuil à 95 \%
+  \end{itemize}
+
+  \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{lcccc}
+      \hline
+      SNR & 0 dB & 10 dB & 20 dB & 30 dB \\
+      \hline
+      Distance limite & 4,38 & 6,01 & 4,47 & 4,46 \\
+      \hline
+    \end{tabular}
+  \end{center}
+
+  \medskip
+  \begin{itemize}
+    \item Signal à tester, avec son SNR : anomalie si son score dépasse la limite de son SNR
+  \end{itemize}
+
+  \begin{center}
+    \begin{tikzpicture}[very thick, minimum height=0.6cm]
+      \node (signal) at (0,0) {signal};
+      \node[draw=blue] (reseau) at (1.9,0) {réseau};
+      \node[draw=red] (score) at (6.8,0) {distance aux 10 voisins};
+      \node[draw=red] (seuil) at (10.1,0) {limite};
+      \node (reponse) at (12.2,0) {0 ou 1};
+      \draw[->] (signal) -- (reseau);
+      \draw[->] (reseau) -- node[above] {384 nombres} (score);
+      \draw[->] (score) -- (seuil);
+      \draw[->] (seuil) -- (reponse);
+    \end{tikzpicture}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Distance : la classe cachée}
+  \begin{columns}[c, onlytextwidth]
+    \begin{column}{0.54\textwidth}
+      \begin{itemize}
+        \item But : évaluer sans tricher avec le test set
+          \medskip
+        \item Difficulté rencontrée : aucune anomalie dans le validation set
+          \medskip
+        \item Solution : faire semblant d'ignorer une classe
+          \begin{enumerate}
+            \item La retirer du train set, puis refaire le training
+            \item Elle joue l'anomalie dans le validation set
+            \item Recommencer pour chacune des 6 classes
+          \end{enumerate}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \begin{tikzpicture}[very thick]
+        \node[right] at (-0.4,3.3) {Exemple : classe 2 cachée};
+        \node[right] at (-0.4,2.4) {train set};
+        \foreach \k in {0,1,3,4,5} { \node[draw=blue] at (\k,1.7) {\k}; }
+        \node[right] at (-0.4,0.7) {validation set};
+        \foreach \k in {0,1,3,4,5} { \node[draw=blue] at (\k,0) {\k}; }
+        \node[draw=red] at (2,0) {2};
+        \node at (2,-0.7) {à trouver};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Distance : où se brancher dans le réseau ?}
+  \begin{itemize}
+    \item 384 nombres : à peine mieux que le hasard (0,50), même avec 5 ou 20 voisins
+    \item Notre explication : le réseau n'a gardé que ce qui sépare les 5 classes apprises
+    \item Solution : se brancher plus tôt, après le 3\ieme{} bloc, idée reprise de Lee et al.\footnote[frame]{K. Lee, K. Lee, H. Lee et J. Shin, \emph{A Simple Unified Framework for Detecting Out-of-Distribution Samples and Adversarial Attacks}, NeurIPS 2018.}
+  \end{itemize}
+
+  \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{lccccccc}
+      \hline
+      AUROC par classe cachée & 0 & 1 & 2 & 3 & 4 & 5 & Moyenne \\
+      \hline
+      Baseline & 0,87 & 0,20 & 0,34 & 0,33 & 0,26 & 0,22 & 0,37 \\
+      384 nombres & 0,78 & 0,33 & 0,33 & 0,94 & 0,30 & 0,39 & 0,51 \\
+      3\ieme{} bloc & 0,91 & 0,88 & 0,92 & 0,92 & 0,30 & 0,28 & 0,70 \\
+      \hline
+    \end{tabular}
+  \end{center}
+
+  \begin{itemize}
+    \item 3\ieme{} bloc : 4 classes sur 6 bien repérées
+    \item Classes 4 et 5 (W-PSK8-V1 et V2) ratées : elles se ressemblent trop
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Distance : la sortie du 3\ieme{} bloc}
+  \begin{itemize}
+    \item Sortie du bloc 3 : 96 courbes de 256 instants
+      \medskip
+    \item Vecteur représentatif : moyenne et écart type de chaque courbe donc $96 \times 2 = 192$ nombres
+      \medskip
+    \item Pourquoi ? Le niveau et les variations de la courbe, quel que soit l'instant
+      \medskip
+    \item Ensuite, même méthode (10 voisins, seuil à 95 \%), avec 4 nouvelles limites :
+  \end{itemize}
+
+  \begin{center}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{lcccc}
+      \hline
+      SNR & 0 dB & 10 dB & 20 dB & 30 dB \\
+      \hline
+      Distance limite & 3,61 & 3,12 & 2,88 & 2,86 \\
+      \hline
+    \end{tabular}
+  \end{center}
+\end{frame}
+
+\begin{frame}{Distance : résultats et analyse}
+  \begin{columns}[c, onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \renewcommand{\arraystretch}{1.3}
+      \begin{tabular}{lcc}
+        \hline
+        Mesure sur le test & Baseline & Distance \\
+        \hline
+        Rappel & 3,2 \% & 57,4 \% \\
+        Précision & 41 \% & 91 \% \\
+        Fausses alarmes & 4,4 \% & 5,3 \% \\
+        AUROC & 0,55 & 0,83 \\
+        \hline
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \begin{tikzpicture}[yscale=2]
+        \node at (1.9,1.35) {Anomalies trouvées, par classe};
+        \draw (0,0) -- (3.8,0);
+        \fill[blue] (0.3,0) rectangle (1.1,0.80);
+        \fill[red] (1.5,0) rectangle (2.3,0.04);
+        \fill[blue] (2.7,0) rectangle (3.5,0.85);
+        \node[above] at (0.7,0.80) {80 \%};
+        \node[above] at (1.9,0.04) {4 \%};
+        \node[above] at (3.1,0.85) {85 \%};
+        \node[below] at (0.7,0) {6};
+        \node[below] at (1.9,0) {7};
+        \node[below] at (3.1,0) {8};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+
+  \bigskip
+  \begin{itemize}
+    \item Classes 6 et 8 : 98 à 99 \% trouvées à 20 et 30 dB, mais 22 \% et 59 \% à 10 dB (bruit)
+    \item Classe 7 ratée : trop proche des signaux connus, 4,2 \% seulement dépassent la limite
+    \item Même problème en classe cachée : 4 et 5 ratées, car elles se ressemblent trop
+  \end{itemize}
+\end{frame}
+
+\section{Comparaison et conclusion}
+
+\begin{frame}{Comparaison et conclusion}
+  \begin{columns}[c, onlytextwidth]
+    \begin{column}{0.68\textwidth}
+      \renewcommand{\arraystretch}{1.3}
+      \begin{tabular}{lccc}
+        \hline
+        Mesure sur le test & Baseline & Distance & Outlier Exposure \\
+        \hline
+        Rappel & 3,2 \% & 57,4 \% & \textbf{65,3 \%} \\
+        Précision & 41 \% & 91 \% & 92 \% \\
+        Fausses alarmes & 4,4 \% & 5,3 \% & 5,6 \% \\
+        AUROC & 0,55 & \textbf{0,83} & 0,71 \\
+        \hline
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \begin{tikzpicture}[yscale=1.7]
+        \node at (2.3,1.45) {Anomalies trouvées (\%)};
+        \draw (0,0) -- (4.6,0);
+        \fill[blue] (0.2,0) rectangle (0.75,0.80);
+        \fill[red] (0.8,0) rectangle (1.35,0.97);
+        \fill[blue] (1.75,0) rectangle (2.3,0.04);
+        \fill[red] (2.35,0) rectangle (2.9,0.01);
+        \fill[blue] (3.3,0) rectangle (3.85,0.85);
+        \fill[red] (3.9,0) rectangle (4.45,0.95);
+        \node[above] at (0.47,0.80) {80};
+        \node[above] at (1.07,0.97) {97};
+        \node[above] at (2.02,0.04) {4};
+        \node[above] at (2.62,0.01) {1};
+        \node[above] at (3.57,0.85) {85};
+        \node[above] at (4.17,0.95) {95};
+        \node[below] at (0.77,0) {classe 6};
+        \node[below] at (2.32,0) {classe 7};
+        \node[below] at (3.87,0) {classe 8};
+        \node at (2.3,-0.6) {bleu : Distance, rouge : OE};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+
+  \medskip
+  \begin{itemize}
+    \item Outlier Exposure : meilleur rappel, surtout à 10 dB (classe 6 : 89 \% contre 22 \%)
+    \item Distance : meilleure AUROC, sans nouveau training
+    \item Limite commune : classe 7 ratée, sans doute trop proche d'une classe connue
+  \end{itemize}
+\end{frame}
 
 \begin{frame}
   \begin{beamercolorbox}[sep=8pt, center, colsep=-4bp, rounded=true, shadow=true]{title}
