@@ -1,4 +1,3 @@
-
 \documentclass[aspectratio=169, 11pt, handout]{beamer}
 
 \usepackage[utf8]{inputenc}
@@ -467,52 +466,344 @@
   \end{itemize}
 \end{frame}
 
-\section{Comparaison et conclusion}
+% =====================================================================
+%  PARTIE DE MAROUANE : Outlier Exposure + Comparaison et conclusion
+%  A coller A LA PLACE de l'ancienne section "Comparaison et conclusion",
+%  juste avant le cadre "Merci".
+% =====================================================================
 
-\begin{frame}{Comparaison et conclusion}
+% Figure produite par la cellule Colab (PDF a deposer a cote du .tex).
+% Tant que le fichier est absent, un cadre de remplacement s'affiche.
+\newcommand{\oefigure}[2]{% #1 = fichier, #2 = taille (ex. height=5cm)
+  \IfFileExists{#1}{\includegraphics[#2]{#1}}{%
+    \IfFileExists{../figures/#1}{\includegraphics[#2]{../figures/#1}}{%
+      \fbox{\parbox[c][3.8cm][c]{0.8\linewidth}{\centering\small
+        Figure \texttt{#1} manquante\\[2pt] (exécuter la cellule Colab, puis déposer le PDF)}}}}}
+
+% Puce compacte pour les cellules du tableau "avantages et défauts"
+\newcommand{\cellitem}{\par\raggedright\noindent\hangindent=1em\hangafter=1%
+  \makebox[1em][l]{\textcolor{ENSbleu}{\textbullet}}}
+
+\section{Outlier Exposure}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Outlier Exposure : l'idée}
   \begin{columns}[c, onlytextwidth]
-    \begin{column}{0.68\textwidth}
-      \renewcommand{\arraystretch}{1.3}
-      \begin{tabular}{lccc}
-        \hline
-        Mesure sur le test & Baseline & Distance & Outlier Exposure \\
-        \hline
-        Rappel & 3,2 \% & 57,4 \% & \textbf{65,3 \%} \\
-        Précision & 41 \% & 91 \% & 92 \% \\
-        Fausses alarmes & 4,4 \% & 5,3 \% & 5,6 \% \\
-        AUROC & 0,55 & \textbf{0,83} & 0,71 \\
-        \hline
-      \end{tabular}
+    \begin{column}{0.56\textwidth}
+      \begin{itemize}
+        \item Baseline : le réseau n'a jamais appris à répondre \og aucune des 6 classes\fg{}
+        \item Outlier Exposure : pendant le training, on montre aussi des \alert{outliers} (signaux d'aucune classe connue)
+        \item On lui apprend à \alert{douter} sur eux : probabilité $1/6$ pour chaque classe
+        \item Idée reprise de Hendrycks et al.\footnote[frame]{D. Hendrycks, M. Mazeika et T. Dietterich, \emph{Deep Anomaly Detection with Outlier Exposure}, ICLR 2019.}
+      \end{itemize}
     \end{column}
-    \begin{column}{0.31\textwidth}
-      \begin{tikzpicture}[yscale=1.7]
-        \node at (2.3,1.45) {Anomalies trouvées (\%)};
-        \draw (0,0) -- (4.6,0);
-        \fill[blue] (0.2,0) rectangle (0.75,0.80);
-        \fill[red] (0.8,0) rectangle (1.35,0.97);
-        \fill[blue] (1.75,0) rectangle (2.3,0.04);
-        \fill[red] (2.35,0) rectangle (2.9,0.01);
-        \fill[blue] (3.3,0) rectangle (3.85,0.85);
-        \fill[red] (3.9,0) rectangle (4.45,0.95);
-        \node[above] at (0.47,0.80) {80};
-        \node[above] at (1.07,0.97) {97};
-        \node[above] at (2.02,0.04) {4};
-        \node[above] at (2.62,0.01) {1};
-        \node[above] at (3.57,0.85) {85};
-        \node[above] at (4.17,0.95) {95};
-        \node[below] at (0.77,0) {classe 6};
-        \node[below] at (2.32,0) {classe 7};
-        \node[below] at (3.87,0) {classe 8};
-        \node at (2.3,-0.6) {bleu : Distance, rouge : OE};
+    \begin{column}{0.4\textwidth}
+      \begin{tikzpicture}[xscale=0.6, yscale=1.4]
+        \node[right] at (0,1.2) {Signal connu : rester sûr de lui};
+        \draw (0,0) -- (6,0);
+        \foreach \k in {0,1,3,4,5} { \fill[blue] (\k+0.1,0) rectangle (\k+0.9,0.01); }
+        \fill[red] (2.1,0) rectangle (2.9,0.95);
+        \foreach \k in {0,...,5} { \node[below] at (\k+0.5,0) {\k}; }
+      \end{tikzpicture}
+
+      \medskip
+      \begin{tikzpicture}[xscale=0.6, yscale=1.4]
+        \node[right] at (0,0.62) {Outlier : apprendre à douter};
+        \draw (0,0) -- (6,0);
+        \foreach \k in {0,...,5} {
+          \fill[blue] (\k+0.1,0) rectangle (\k+0.9,0.1667);
+          \node[below] at (\k+0.5,0) {\k};
+        }
+        \draw[red, thick, dashed] (0,0.1667) -- (6.1,0.1667) node[right] {$1/6$};
       \end{tikzpicture}
     \end{column}
   \end{columns}
 
-  \medskip
+  \[
+    \mathcal{L} \;=\; \underbrace{\mathcal{L}_{\text{classif}}(\text{signaux connus})}_{\text{rester un bon classifieur}}
+    \;+\; \lambda \, \underbrace{\mathcal{L}_{\text{uniforme}}(\text{outliers})}_{\text{apprendre à douter}},
+    \qquad \lambda = 0{,}5
+  \]
   \begin{itemize}
-    \item Outlier Exposure : meilleur rappel, surtout à 10 dB (classe 6 : 89 \% contre 22 \%)
-    \item Distance : meilleure AUROC, sans nouveau training
-    \item Limite commune : classe 7 ratée, sans doute trop proche d'une classe connue
+    \item Au test : même score $1 - p_{\max}$ et mêmes seuils que la baseline
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Étape 1 : comprendre les signaux connus}
+  \begin{itemize}
+    \item Pas de jeu d'outliers, et les classes 6, 7, 8 sont réservées au test
+      $\Rightarrow$ on \alert{fabrique} des outliers à partir de vrais signaux du train set
+    \item D'abord : qu'est-ce qui définit une classe connue ? On mesure une \og carte d'identité\fg{}
+      (train set, 30\,dB, 300 signaux par classe, $z = I + jQ$)
+      \begin{itemize}
+        \item Débit symbole : raie dans le spectre de $|z|^2$, à $1/2$ ou $1/3$
+        \item Modulation : $z^4$ efface l'information d'une QPSK, $z^8$ celle d'une PSK8 $\Rightarrow$ une raie apparaît
+      \end{itemize}
+  \end{itemize}
+
+  \begin{center}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{lccc}
+      \hline
+      & QPSK & PSK8 & QAM16 \\
+      \hline
+      2 mesures par symbole & N-QPSK & N-PSK8 & N-QAM16 \\
+      3 mesures par symbole & \textcolor{gray}{aucune} & W-PSK8-V1 et W-PSK8-V2 & W-QAM16 \\
+      \hline
+    \end{tabular}
+  \end{center}
+
+  \begin{itemize}
+    \item 3 paramètres : débit symbole, modulation et structure de trame
+    \item Outlier $=$ vrai signal du train set avec \alert{un paramètre modifié}
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Étape 2 : fabriquer des outliers synthétiques}
+  \begin{columns}[t, onlytextwidth]
+    \begin{column}{0.31\textwidth}
+      \centering
+      \textbf{Changer le débit}
+
+      \medskip
+      \begin{tikzpicture}[thick]
+        \draw[blue, domain=0:3, samples=100, smooth]
+          plot (\x, {1.1 + 0.16*sin(deg(5*\x)) + 0.09*sin(deg(11*\x + 1))});
+        \draw[red, domain=0:3, samples=100, smooth]
+          plot (\x, {0.55 + 0.16*sin(deg(5*\x/1.5)) + 0.09*sin(deg(11*\x/1.5 + 1))});
+        \draw[red, domain=0:3, samples=100, smooth]
+          plot (\x, {0.16*sin(deg(5*\x/0.75)) + 0.09*sin(deg(11*\x/0.75 + 1))});
+        \node[left, font=\scriptsize] at (0,1.1) {original};
+        \node[left, font=\scriptsize] at (0,0.55) {$\times 1{,}5$};
+        \node[left, font=\scriptsize] at (0,0) {$\times 0{,}75$};
+      \end{tikzpicture}
+
+      \raggedright\small
+      \begin{itemize}
+        \item Étirer ($\times 1{,}25$ à $1{,}6$) ou comprimer ($\times 0{,}7$ à $0{,}85$)
+          \medskip
+        \item Sur la FFT : ajout ou retrait de zéros aux bords
+          \medskip
+        \item Niveau de bruit rétabli
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.35\textwidth}
+      \centering
+      \textbf{Casser la trame}
+
+      \medskip
+      \begin{tikzpicture}
+        % trame d'origine coupée en 4 morceaux : pilotes (en rouge) réguliers
+        \foreach \a/\b/\c/\n in {0/1.3/10/1, 1.3/2.2/25/2, 2.2/3.4/40/3, 3.4/4.2/55/4} {
+          \fill[blue!\c] (\a,0.85) rectangle (\b,1.15);
+          \draw (\a,0.85) rectangle (\b,1.15);
+          \node[above, font=\scriptsize, inner sep=1pt] at ({(\a+\b)/2},1.15) {\n};
+        }
+        \foreach \x in {0.3,0.9,1.5,2.1,2.7,3.3,3.9} { \draw[red, very thick] (\x,0.85) -- (\x,1.15); }
+        \draw[->, thick] (2.1,0.78) -- (2.1,0.37);
+        % morceaux remis dans le désordre (3, 1, 4, 2) : pilotes irréguliers
+        \foreach \a/\b/\c/\n in {0/1.2/40/3, 1.2/2.5/10/1, 2.5/3.3/55/4, 3.3/4.2/25/2} {
+          \fill[blue!\c] (\a,0) rectangle (\b,0.3);
+          \draw (\a,0) rectangle (\b,0.3);
+          \node[below, font=\scriptsize, inner sep=1pt] at ({(\a+\b)/2},0) {\n};
+        }
+        \foreach \x in {0.5,1.1,1.5,2.1,3.0,3.5,4.1} { \draw[red, very thick] (\x,0) -- (\x,0.3); }
+      \end{tikzpicture}
+
+      \raggedright\small
+      \begin{itemize}
+        \item Trame : motif fixe, avec des \alert{pilotes} réguliers (symboles connus d'avance, en rouge)
+          \medskip
+        \item 4 à 8 morceaux remis dans le désordre
+          \medskip
+        \item Pilotes irréguliers, spectre et constellation inchangés
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.31\textwidth}
+      \centering
+      \textbf{Changer la modulation}
+
+      \medskip
+      \begin{tikzpicture}
+        \foreach \i in {0,...,3} { \fill[blue] ({0.35*cos(45+90*\i)}, {0.35*sin(45+90*\i)}) circle (1.6pt); }
+        \node at (0.75,0) {$+$};
+        \begin{scope}[xshift=1.5cm]
+          \foreach \j in {0,...,7} { \fill[blue] ({0.35*cos(45*\j)}, {0.35*sin(45*\j)}) circle (1.6pt); }
+        \end{scope}
+        \node at (2.25,0) {$=$};
+        \begin{scope}[xshift=3.15cm]
+          \foreach \i in {0,...,3} { \foreach \j in {0,...,7} {
+            \fill[red] ({0.25*(cos(45+90*\i) + cos(45*\j))}, {0.25*(sin(45+90*\i) + sin(45*\j))}) circle (1.1pt);
+          } }
+        \end{scope}
+        \node[font=\scriptsize] at (0,-0.65) {QPSK};
+        \node[font=\scriptsize] at (1.5,-0.65) {PSK8};
+        \node[font=\scriptsize] at (3.15,-0.65) {mélange};
+      \end{tikzpicture}
+
+      \raggedright\small
+      \begin{itemize}
+        \item Ajout d'un signal d'une autre classe, même SNR
+          \medskip
+        \item Poids aléatoires (0,3 à 0,7), puissance rétablie
+          \medskip
+        \item La constellation mélange 2 alphabets
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Étape 2 : exemple sur de vrais signaux}
+  \begin{center}
+    \oefigure{oe-resampling.pdf}{height=5.7cm}
+  \end{center}
+  \begin{itemize}
+    \item Mêmes signaux N-QPSK (30\,dB) : même modulation, même bruit, seul le débit change
+    \item Étiré : symboles plus lents, bande plus étroite. Comprimé : plus rapides, bande plus large
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Étape 3 : fine-tuning avec Outlier Exposure}
+  \begin{center}
+    \begin{tikzpicture}[very thick, minimum height=0.6cm]
+      \node[draw=blue] (in) at (0,0.55) {128 signaux connus};
+      \node[draw=red] (out) at (0,-0.55) {256 outliers synthétiques};
+      \node[draw=blue] (net) at (3.6,0) {réseau};
+      \node (lc) at (6.7,0.55) {$\mathcal{L}_{\text{classif}}$ (connus)};
+      \node (lu) at (6.7,-0.55) {$\mathcal{L}_{\text{uniforme}}$ (outliers)};
+      \node[draw=red] (loss) at (11.1,0) {$\mathcal{L}_{\text{classif}} + 0{,}5\,\mathcal{L}_{\text{uniforme}}$};
+      \draw[->] (in.east) -- (net);
+      \draw[->] (out.east) -- (net);
+      \draw[->] (net) -- (lc.west);
+      \draw[->] (net) -- (lu.west);
+      \draw[->] (lc.east) -- (loss);
+      \draw[->] (lu.east) -- (loss);
+    \end{tikzpicture}
+  \end{center}
+
+  \begin{itemize}
+    \item On part du réseau de la baseline déjà entraîné : 10 epochs, petit learning rate ($2 \cdot 10^{-4}$)
+    \item À chaque pas : un seul passage pour les deux batchs, puis une correction des poids
+    \item Meilleure epoch choisie sur le validation set uniquement, avec 3\,000 outliers synthétiques fabriqués à partir de signaux de validation
+  \end{itemize}
+
+  \begin{center}
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{lcc}
+      \hline
+      Validation set & Avant & Après \\
+      \hline
+      Accuracy sur les 6 classes connues & 86,5 \% & 86,7 \% \\
+      AUROC signaux connus / outliers synthétiques & 0,55 & \textbf{0,88} \\
+      \hline
+    \end{tabular}
+  \end{center}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Outlier Exposure : résultats et analyse}
+  \begin{columns}[c, onlytextwidth]
+    \begin{column}{0.58\textwidth}
+      \renewcommand{\arraystretch}{1.3}
+      \begin{tabular}{lcc}
+        \hline
+        Mesure sur le test & Baseline & Outlier Exposure \\
+        \hline
+        Rappel & 3,2 \% & \textbf{65,3 \%} \\
+        Précision & 41 \% & \textbf{92 \%} \\
+        F1 & 0,06 & \textbf{0,76} \\
+        Fausses alarmes & 4,4 \% & 5,6 \% \\
+        AUROC & 0,55 & \textbf{0,71} \\
+        \hline
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.38\textwidth}
+      \begin{tikzpicture}[yscale=2]
+        \node at (1.9,1.35) {Anomalies trouvées, par classe};
+        \draw (0,0) -- (3.8,0);
+        \fill[blue] (0.3,0) rectangle (1.1,0.97);
+        \fill[red] (1.5,0) rectangle (2.3,0.01);
+        \fill[blue] (2.7,0) rectangle (3.5,0.95);
+        \node[above] at (0.7,0.97) {97 \%};
+        \node[above] at (1.9,0.01) {1 \%};
+        \node[above] at (3.1,0.95) {95 \%};
+        \node[below] at (0.7,0) {6};
+        \node[below] at (1.9,0) {7};
+        \node[below] at (3.1,0) {8};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+
+  \bigskip
+  \begin{itemize}
+    \item Classes 6 et 8 : 100 \% trouvées à 20 et 30\,dB, encore 89 \% et 83 \% à 10\,dB
+    \item Classe 7 ratée : le réseau reste sûr de lui sur ces signaux
+  \end{itemize}
+\end{frame}
+
+\section{Comparaison et conclusion}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Comparaison : résultats sur le test}
+  \begin{center}
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabular}{lcc}
+      \hline
+      Mesure sur le test & Distance & Outlier Exposure \\
+      \hline
+      Précision & 91 \% & 92 \% \\
+      Rappel & 57,4 \% & \textbf{65,3 \%} \\
+      F1 & 0,70 & \textbf{0,76} \\
+      Fausses alarmes & 5,3 \% & 5,6 \% \\
+      AUROC & \textbf{0,83} & 0,71 \\
+      \hline
+      Classe 6 trouvée (à 10\,dB) & 80 \% (22 \%) & \textbf{97 \% (89 \%)} \\
+      Classe 7 trouvée & 4 \% & 1 \% \\
+      Classe 8 trouvée (à 10\,dB) & 85 \% (59 \%) & \textbf{95 \% (83 \%)} \\
+      \hline
+    \end{tabular}
+  \end{center}
+
+  \begin{itemize}
+    \item À notre seuil (5 \% de fausses alarmes) : OE trouve plus d'anomalies, surtout à 10\,dB
+    \item AUROC (tous seuils) : la Distance gagne, OE est trop sûr de lui sur la classe 7
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------
+\begin{frame}{Comparaison : avantages et défauts}
+  \begin{center}
+    \renewcommand{\arraystretch}{1.5}
+    \begin{tabular}{p{1.9cm}p{5.8cm}p{5.8cm}}
+      \hline
+      & \multicolumn{1}{c}{\textbf{Distance}} & \multicolumn{1}{c}{\textbf{Outlier Exposure}} \\
+      \hline
+      \textbf{Avantages}
+      & \cellitem Pas de nouveau training
+        \cellitem Meilleure AUROC
+        \cellitem Aucune connaissance des signaux
+      & \cellitem Meilleur rappel au seuil choisi
+        \cellitem Robuste au bruit
+        \cellitem Aucun coût en plus au test \tabularnewline
+      \hline
+      \textbf{Défauts}
+      & \cellitem Sensible au bruit
+        \cellitem Garde le train set en mémoire
+        \cellitem Dépend de la couche choisie
+      & \cellitem Demande un fine-tuning
+        \cellitem Outliers à concevoir à la main
+        \cellitem Aveugle à ce que les outliers ne couvrent pas (classe 7) \tabularnewline
+      \hline
+    \end{tabular}
+  \end{center}
+
+  \begin{itemize}
+    \item Limite commune : classe 7 ratée par les deux, sans doute trop proche d'une classe connue
+    \item Deux méthodes complémentaires $\Rightarrow$ piste : combiner les deux scores
   \end{itemize}
 \end{frame}
 
